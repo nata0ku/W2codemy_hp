@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>稼働率計算（ネイル／エステ）</title>
+<style>
+body{font-family:system-ui,-apple-system,"Hiragino Sans",sans-serif;margin:0;background:#fff7fa;color:#333}
+header{position:sticky;top:0;background:#fff;padding:12px;border-bottom:1px solid #f3c6d3;z-index:2}
+h1{font-size:20px;margin:0 0 8px}.tabs button,.btn{border:1px solid #e58aaa;background:#fff;border-radius:999px;padding:8px 14px;font-size:15px}
+.tabs button.on{background:#e58aaa;color:#fff}main{max-width:820px;margin:auto;padding:12px}
+.week{background:#fff;border:1px solid #f0d5dd;border-radius:14px;padding:12px;margin:12px 0}
+.rate{font-size:28px;font-weight:700;color:#c94f7c}.row{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:7px 0;border-top:1px solid #f6e3e9}
+button{cursor:pointer}.cnt button{width:38px;height:38px;border-radius:50%;border:1px solid #ddd;background:#fff;font-size:20px}
+.cnt b{display:inline-block;min-width:34px;text-align:center;font-size:18px}select,input{font-size:16px;padding:6px}
+#status{font-size:13px;color:#777;margin-top:6px}.days{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px}
+.day{border:1px solid #eee;border-radius:10px;padding:6px}.day select{width:100%}
+</style></head><body>
+<header><h1>稼働率計算</h1><div class="tabs"><button id="tab-nail">💅 ネイル</button> <button id="tab-esthe">🌿 エステ</button></div>
+<div id="status">読み込み中…</div></header>
+<main><div id="summary" class="week"></div><div id="weeks"></div>
+<p><button class="btn" id="shift">1週間ずらす</button></p>
+<details><summary>保存先の設定（管理者用）</summary>
+<p>Apps ScriptのウェブアプリURLを貼ると、スタッフ全員で同じ数値を保存・共有できます。</p>
+<input id="api" style="width:95%" placeholder="https://script.google.com/macros/s/.../exec">
+<button class="btn" id="saveapi">設定する</button></details></main>
+<script>
+const MENUS={nail:[["ケア・オフ",1],["シンプル",1.5],["その他",2],["18,000円以上",2.5]],
+esthe:[["30分",.5],["1時間",1],["1.5時間",1.5],["2時間",2],["2.5時間",2.5]]};
+let cat="nail",state=null,dirty=false,saving=false;
+const $=id=>document.getElementById(id);
+const apiUrl=()=>new URLSearchParams(location.search).get("api")||localStorage.getItem("util-api")||"";
+function defWeek(c){return{counts:MENUS[c].map(()=>0),days:Array.from({length:7},(_,i)=>({type:i<5?"full":"off",hours:2}))}}
+function defState(){return{nail:[0,1,2,3].map(()=>defWeek("nail")),esthe:[0,1,2,3].map(()=>defWeek("esthe")),updatedAt:null}}
+function normalize(s){const d=defState();if(!s)return d;for(const c of["nail","esthe"])if(Array.isArray(s[c]))d[c]=s[c].slice(0,4).map((w,i)=>({counts:MENUS[c].map((_,j)=>+((w.counts||[])[j]||0)),days:Array.from({length:7},(_,j)=>{const x=(w.days||[])[j]||d[c][i].days[j];return{type:x.type||"full",hours:+x.hours||0}})}));d.updatedAt=s.updatedAt||null;return d}
+function weekCalc(c,w){const work=w.days.reduce((a,d)=>a+(d.type==="full"?8:d.type==="off"?0:+d.hours||0),0);
+const used=w.counts.reduce((a,n,i)=>a+n*MENUS[c][i][1],0);return{work,used,rate:work?used/work*100:0}}
+function render(){$("tab-nail").className=cat==="nail"?"on":"";$("tab-esthe").className=cat==="esthe"?"on":"";
+let tw=0,tu=0;state[cat].forEach(w=>{const x=weekCalc(cat,w);tw+=x.work;tu+=x.used});
+$("summary").innerHTML=`<div>4週まとめ</div><div class="rate">${tw?(tu/tw*100).toFixed(1):"0.0"}%</div><div>施術 ${tu}時間 ／ 出勤 ${tw}時間</div>`;
+$("weeks").innerHTML=state[cat].map((w,wi)=>{const x=weekCalc(cat,w);return`<section class="week"><h2>${wi+1}週目 <span class="rate">${x.rate.toFixed(1)}%</span></h2>
+<div>施術 ${x.used}時間 ／ 出勤 ${x.work}時間</div><h3>勤務</h3><div class="days">${w.days.map((d,di)=>`<div class="day">${di+1}日目
+<select onchange="setDay(${wi},${di},this.value)"><option value="full" ${d.type==="full"?"selected":""}>出勤 8h</option>
+<option value="off" ${d.type==="off"?"selected":""}>休み 0h</option><option value="other" ${d.type==="other"?"selected":""}>その他</option></select>
+${d.type==="other"?`<input type="number" step="0.5" min="0" value="${d.hours}" onchange="setHours(${wi},${di},this.value)">時間`:""}</div>`).join("")}</div>
+<h3>メニュー人数</h3>${MENUS[cat].map((m,mi)=>`<div class="row"><span>${m[0]}（${m[1]}h）</span><span class="cnt">
+<button onclick="chg(${wi},${mi},-1)">−</button><b>${w.counts[mi]}</b><button onclick="chg(${wi},${mi},1)">＋</button></span></div>`).join("")}
+<p><button class="btn" onclick="resetWeek(${wi})">この週をリセット</button></p></section>`}).join("")}
+function changed(){dirty=true;render();localStorage.setItem("util-state",JSON.stringify(state));scheduleSave()}
+window.chg=(w,m,d)=>{state[cat][w].counts[m]=Math.max(0,state[cat][w].counts[m]+d);changed()};
+window.setDay=(w,d,v)=>{state[cat][w].days[d].type=v;changed()};
+window.setHours=(w,d,v)=>{state[cat][w].days[d].hours=Math.max(0,+v||0);changed()};
+window.resetWeek=w=>{if(confirm((w+1)+"週目をリセットしますか？")){state[cat][w]=defWeek(cat);changed()}};
+$("shift").onclick=()=>{if(confirm("1週間ずらしますか？（1週目が消えて、新しい4週目ができます）")){state[cat].shift();state[cat].push(defWeek(cat));changed()}};
+$("tab-nail").onclick=()=>{cat="nail";render()};$("tab-esthe").onclick=()=>{cat="esthe";render()};
+$("api").value=apiUrl();$("saveapi").onclick=()=>{localStorage.setItem("util-api",$("api").value.trim());load();};
+let timer;function scheduleSave(){clearTimeout(timer);timer=setTimeout(save,700)}
+async function save(){const api=apiUrl();if(!api){$("status").textContent="⚠️ 保存先が未設定です（この端末内にだけ保存中）";return}
+if(saving){scheduleSave();return}saving=true;$("status").textContent="保存中…";
+try{state.updatedAt=new Date().toISOString();
+const r=await fetch(api,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(state)});
+if(!r.ok)throw 0;dirty=false;$("status").textContent="✅ 保存済み "+new Date().toLocaleTimeString("ja-JP");
+}catch(e){$("status").textContent="⚠️ 保存できませんでした。通信を確認してください"}saving=false}
+async function load(){const api=apiUrl();
+if(api){try{const r=await fetch(api);const s=await r.json();if(!dirty){state=normalize(s);render()}
+$("status").textContent="✅ 共有データを表示中";return}catch(e){}}
+state=normalize(JSON.parse(localStorage.getItem("util-state")||"null"));render();
+$("status").textContent=api?"⚠️ 共有データを読み込めませんでした":"⚠️ 保存先が未設定です（この端末内にだけ保存中）"}
+state=defState();render();load();setInterval(()=>{if(!dirty&&!saving)load()},15000);
+</script></body></html>
