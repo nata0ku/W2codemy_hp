@@ -18,10 +18,10 @@
    - アクセスできるユーザー: 全員
 5. 発行されたウェブアプリURL（`https://script.google.com/macros/s/.../exec`）をコピー
 
-### 2. GitHub Pagesを有効化
-リポジトリの Settings → Pages → Source: GitHub Actions
+### 2. GitHub Pages
+公開済み: https://nata0ku.github.io/W2codemy_hp/kainails-utilization/
 
 ### 3. スタッフに渡すリンク
-`https://nata0ku.github.io/kainails-utilization/?api=<Apps ScriptのURL>`
+`https://nata0ku.github.io/W2codemy_hp/kainails-utilization/?api=<Apps ScriptのURL>`
 
 このリンクを開くだけで、ログインなしで全員が同じ数値を見て編集できます。
