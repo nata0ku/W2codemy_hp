@@ -63,8 +63,9 @@ function render(){
   <div><div class="name">${i.name}</div><div class="small">${(S.categories.find(c=>c.id==i.cat)||{}).name||''}</div><div class="status">${status(i)}</div></div>
   <div class="row"><button onclick="event.stopPropagation();chg(${idx},-1)">−</button>
   <input class="qty" type="number" value="${i.qty??''}" placeholder="-" onchange="setQty(${idx},this.value)" onclick="event.stopPropagation()">
-  <button onclick="event.stopPropagation();chg(${idx},1)">＋</button></div></div>`}).join('')||'<p>該当なし</p>';
+  <button onclick="event.stopPropagation();chg(${idx},1)">＋</button><button onclick="event.stopPropagation();delItem(${idx})" title="削除">🗑</button></div></div>`}).join('')||'<p>該当なし</p>';
 }
+function delItem(i){if(confirm(S.items[i].name+' を削除しますか？')){S.items.splice(i,1);save()}}
 function chg(i,d){S.items[i].qty=Math.max(0,(S.items[i].qty??0)+d);save()}
 function setQty(i,v){S.items[i].qty=v===''?null:Math.max(0,parseInt(v)||0);save()}
 function toggleView(){view=view=='card'?'list':'card';$('viewBtn').textContent=view=='card'?'一覧表示':'カード表示';render()}
