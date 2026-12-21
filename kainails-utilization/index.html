@@ -27,7 +27,7 @@ esthe:[["30分",.5],["1時間",1],["1.5時間",1.5],["2時間",2],["2.5時間",2
 let cat="nail",state=null,dirty=false,saving=false,person=localStorage.getItem("util-person")||"";
 const $=id=>document.getElementById(id);
 const apiUrl=()=>new URLSearchParams(location.search).get("api")||localStorage.getItem("util-api")||"";
-function defWeek(c){return{counts:MENUS[c].map(()=>0),days:Array.from({length:7},(_,i)=>({type:i<5?"full":"off",hours:2}))}}
+function defWeek(c){return{counts:MENUS[c].map(()=>0),days:Array.from({length:7},(_,i)=>({type:i<5?"full":"off",hours:4}))}}
 function defPerson(){return{nail:[0,1,2,3].map(()=>defWeek("nail")),esthe:[0,1,2,3].map(()=>defWeek("esthe"))}}
 function defState(){return{persons:{"スタッフ1":defPerson()},updatedAt:null}}
 function normPerson(s){const d=defPerson();if(!s)return d;for(const c of["nail","esthe"])if(Array.isArray(s[c]))d[c]=s[c].slice(0,4).map((w,i)=>({counts:MENUS[c].map((_,j)=>+((w.counts||[])[j]||0)),days:Array.from({length:7},(_,j)=>{const x=(w.days||[])[j]||d[c][i].days[j];return{type:x.type||"full",hours:+x.hours||0}})}));return d}
