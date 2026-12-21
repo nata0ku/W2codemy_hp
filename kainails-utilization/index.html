@@ -14,7 +14,7 @@ button{cursor:pointer}.cnt button{width:38px;height:38px;border-radius:50%;borde
 .day{border:1px solid #eee;border-radius:10px;padding:6px}.day select{width:100%}
 </style></head><body>
 <header><h1>稼働率計算</h1><div class="tabs"><button id="tab-nail">💅 ネイル</button> <button id="tab-esthe">🌿 エステ</button></div>
-<div id="status">読み込み中…</div></header>
+<div id="status">読み込み中…</div><div style="margin-top:8px"><label>👤 スタッフ <select id="person"></select></label> <button class="btn" id="addperson">＋スタッフ追加</button> <button class="btn" id="delperson">削除</button></div></header>
 <main><div id="summary" class="week"></div><div id="weeks"></div>
 <p><button class="btn" id="shift">1週間ずらす</button></p>
 <details><summary>保存先の設定（管理者用）</summary>
@@ -24,18 +24,21 @@ button{cursor:pointer}.cnt button{width:38px;height:38px;border-radius:50%;borde
 <script>
 const MENUS={nail:[["ケア・オフ",1],["シンプル",1.5],["その他",2],["18,000円以上",2.5]],
 esthe:[["30分",.5],["1時間",1],["1.5時間",1.5],["2時間",2],["2.5時間",2.5]]};
-let cat="nail",state=null,dirty=false,saving=false;
+let cat="nail",state=null,dirty=false,saving=false,person=localStorage.getItem("util-person")||"";
 const $=id=>document.getElementById(id);
 const apiUrl=()=>new URLSearchParams(location.search).get("api")||localStorage.getItem("util-api")||"";
 function defWeek(c){return{counts:MENUS[c].map(()=>0),days:Array.from({length:7},(_,i)=>({type:i<5?"full":"off",hours:2}))}}
-function defState(){return{nail:[0,1,2,3].map(()=>defWeek("nail")),esthe:[0,1,2,3].map(()=>defWeek("esthe")),updatedAt:null}}
-function normalize(s){const d=defState();if(!s)return d;for(const c of["nail","esthe"])if(Array.isArray(s[c]))d[c]=s[c].slice(0,4).map((w,i)=>({counts:MENUS[c].map((_,j)=>+((w.counts||[])[j]||0)),days:Array.from({length:7},(_,j)=>{const x=(w.days||[])[j]||d[c][i].days[j];return{type:x.type||"full",hours:+x.hours||0}})}));d.updatedAt=s.updatedAt||null;return d}
+function defPerson(){return{nail:[0,1,2,3].map(()=>defWeek("nail")),esthe:[0,1,2,3].map(()=>defWeek("esthe"))}}
+function defState(){return{persons:{"スタッフ1":defPerson()},updatedAt:null}}
+function normPerson(s){const d=defPerson();if(!s)return d;for(const c of["nail","esthe"])if(Array.isArray(s[c]))d[c]=s[c].slice(0,4).map((w,i)=>({counts:MENUS[c].map((_,j)=>+((w.counts||[])[j]||0)),days:Array.from({length:7},(_,j)=>{const x=(w.days||[])[j]||d[c][i].days[j];return{type:x.type||"full",hours:+x.hours||0}})}));return d}
+function normalize(s){const d=defState();if(!s)return d;if(s.persons&&Object.keys(s.persons).length){d.persons={};for(const k in s.persons)d.persons[k]=normPerson(s.persons[k])}else if(s.nail||s.esthe){d.persons={"スタッフ1":normPerson(s)}}d.updatedAt=s.updatedAt||null;return d}
+function cur(){if(!state.persons[person])person=Object.keys(state.persons)[0];return state.persons[person]}
 function weekCalc(c,w){const work=w.days.reduce((a,d)=>a+(d.type==="full"?8:d.type==="off"?0:+d.hours||0),0);
 const used=w.counts.reduce((a,n,i)=>a+n*MENUS[c][i][1],0);return{work,used,rate:work?used/work*100:0}}
-function render(){$("tab-nail").className=cat==="nail"?"on":"";$("tab-esthe").className=cat==="esthe"?"on":"";
-let tw=0,tu=0;state[cat].forEach(w=>{const x=weekCalc(cat,w);tw+=x.work;tu+=x.used});
+function render(){const ps=Object.keys(state.persons);if(!state.persons[person])person=ps[0];$("person").innerHTML=ps.map(n=>`<option ${n===person?"selected":""}>${n}</option>`).join("");$("tab-nail").className=cat==="nail"?"on":"";$("tab-esthe").className=cat==="esthe"?"on":"";
+let tw=0,tu=0;cur()[cat].forEach(w=>{const x=weekCalc(cat,w);tw+=x.work;tu+=x.used});
 $("summary").innerHTML=`<div>4週まとめ</div><div class="rate">${tw?(tu/tw*100).toFixed(1):"0.0"}%</div><div>施術 ${tu}時間 ／ 出勤 ${tw}時間</div>`;
-$("weeks").innerHTML=state[cat].map((w,wi)=>{const x=weekCalc(cat,w);return`<section class="week"><h2>${wi+1}週目 <span class="rate">${x.rate.toFixed(1)}%</span></h2>
+$("weeks").innerHTML=cur()[cat].map((w,wi)=>{const x=weekCalc(cat,w);return`<section class="week"><h2>${wi+1}週目 <span class="rate">${x.rate.toFixed(1)}%</span></h2>
 <div>施術 ${x.used}時間 ／ 出勤 ${x.work}時間</div><h3>勤務</h3><div class="days">${w.days.map((d,di)=>`<div class="day">${di+1}日目
 <select onchange="setDay(${wi},${di},this.value)"><option value="full" ${d.type==="full"?"selected":""}>出勤 8h</option>
 <option value="off" ${d.type==="off"?"selected":""}>休み 0h</option><option value="other" ${d.type==="other"?"selected":""}>その他</option></select>
@@ -44,12 +47,15 @@ ${d.type==="other"?`<input type="number" step="0.5" min="0" value="${d.hours}" o
 <button onclick="chg(${wi},${mi},-1)">−</button><b>${w.counts[mi]}</b><button onclick="chg(${wi},${mi},1)">＋</button></span></div>`).join("")}
 <p><button class="btn" onclick="resetWeek(${wi})">この週をリセット</button></p></section>`}).join("")}
 function changed(){dirty=true;render();localStorage.setItem("util-state",JSON.stringify(state));scheduleSave()}
-window.chg=(w,m,d)=>{state[cat][w].counts[m]=Math.max(0,state[cat][w].counts[m]+d);changed()};
-window.setDay=(w,d,v)=>{state[cat][w].days[d].type=v;changed()};
-window.setHours=(w,d,v)=>{state[cat][w].days[d].hours=Math.max(0,+v||0);changed()};
-window.resetWeek=w=>{if(confirm((w+1)+"週目をリセットしますか？")){state[cat][w]=defWeek(cat);changed()}};
-$("shift").onclick=()=>{if(confirm("1週間ずらしますか？（1週目が消えて、新しい4週目ができます）")){state[cat].shift();state[cat].push(defWeek(cat));changed()}};
+window.chg=(w,m,d)=>{cur()[cat][w].counts[m]=Math.max(0,cur()[cat][w].counts[m]+d);changed()};
+window.setDay=(w,d,v)=>{cur()[cat][w].days[d].type=v;changed()};
+window.setHours=(w,d,v)=>{cur()[cat][w].days[d].hours=Math.max(0,+v||0);changed()};
+window.resetWeek=w=>{if(confirm((w+1)+"週目をリセットしますか？")){cur()[cat][w]=defWeek(cat);changed()}};
+$("shift").onclick=()=>{if(confirm("1週間ずらしますか？（1週目が消えて、新しい4週目ができます）")){cur()[cat].shift();cur()[cat].push(defWeek(cat));changed()}};
 $("tab-nail").onclick=()=>{cat="nail";render()};$("tab-esthe").onclick=()=>{cat="esthe";render()};
+$("person").onchange=e=>{person=e.target.value;localStorage.setItem("util-person",person);render()};
+$("addperson").onclick=()=>{const n=(prompt("スタッフ名を入れてください")||"").trim();if(!n)return;if(state.persons[n]){alert("同じ名前があります");return}state.persons[n]=defPerson();person=n;localStorage.setItem("util-person",person);changed()};
+$("delperson").onclick=()=>{if(Object.keys(state.persons).length<=1){alert("最後の1人は削除できません");return}if(confirm(person+" のデータを削除しますか？")){delete state.persons[person];person=Object.keys(state.persons)[0];changed()}};
 $("api").value=apiUrl();$("saveapi").onclick=()=>{localStorage.setItem("util-api",$("api").value.trim());load();};
 let timer;function scheduleSave(){clearTimeout(timer);timer=setTimeout(save,700)}
 async function save(){const api=apiUrl();if(!api){$("status").textContent="⚠️ 保存先が未設定です（この端末内にだけ保存中）";return}
