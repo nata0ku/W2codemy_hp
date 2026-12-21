@@ -53,7 +53,7 @@ $("tab-nail").onclick=()=>{cat="nail";$("logo").src="data:image/png;base64,iVBOR
 $("person").onchange=e=>{person=e.target.value;localStorage.setItem("util-person",person);render()};
 $("addperson").onclick=()=>{const n=(prompt("スタッフ名を入れてください")||"").trim();if(!n)return;if(state.persons[n]){alert("同じ名前があります");return}state.persons[n]=defPerson();person=n;localStorage.setItem("util-person",person);changed()};
 $("delperson").onclick=()=>{if(Object.keys(state.persons).length<=1){alert("最後の1人は削除できません");return}if(confirm(person+" のデータを削除しますか？")){delete state.persons[person];person=Object.keys(state.persons)[0];changed()}};
-$("api").value=apiUrl();$("saveapi").onclick=()=>{localStorage.setItem("util-api",$("api").value.trim());load();};
+
 let timer;function scheduleSave(){clearTimeout(timer);timer=setTimeout(save,700)}
 async function save(){const api=apiUrl();if(!api){$("status").textContent="⚠️ 保存先が未設定です（この端末内にだけ保存中）";return}
 if(saving){scheduleSave();return}saving=true;$("status").textContent="保存中…";
