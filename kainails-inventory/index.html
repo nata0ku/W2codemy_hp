@@ -43,6 +43,11 @@ let seed={categories:[
   {id:'f1',cat:'file',name:'ファイル',qty:null},{id:'f2',cat:'file',name:'スポンジバッファー',qty:null},
   {id:'f3',cat:'file',name:'テクノワイプ',qty:null},{id:'f4',cat:'file',name:'マスキングテープ',qty:null},
   {id:'r1',cat:'retail',name:'ネイルオイル',qty:null}]};
+const COLORS={'E-1':['Maxi White','#ffffff'],'E-2':['Maxi Black','#111111'],'E-3':['Rouge Red','#c4001d'],'E-4':['Grape Jelly','#7a1f4d'],'E-5':['Arabian Gold','#c9a227'],'E-9':['Koko Lemon','#ffe600'],'E-10':['Mango Orange','#ff8a00'],'E-14':['Green Pepper','#2e8b3a'],'E-15':['Sapphire Night','#1b2a6b'],'E-17':['Bitter Chocolate','#4a2c1a'],'E-19':['Greige Mocha','#9a8a7a'],'E-21':['Passion Berry','#a4133c'],'E-39':['Black Cherry','#5a0f1e'],'E-56':['Bluey White','#eaf2ff'],'E-81':['Clear Rouge','#d94f6a'],'E-91':['White Gradation','#ffffff'],'E-101':['Beige Pebble','#d9c3a5'],'E-141':['Pink Beige Toffy','#e3b7a0'],'E-149':['Cream Milk Pebble','#f2e6d5'],'E-155':['Party Balloon Yellow','#ffd23f'],'E-172':['Sand Beige Toffy','#d8b48f'],'E-173':['Peanut Butter Toffy','#c69a6b'],'E-174':['Almond Honey Candy','#e0a458'],'E-175':['Boysen Berry Candy','#8e2a5a'],'E-176':['Peach Tea Candy','#f2a65a'],'E-177':['Apricot Tea Candy','#f59e6c'],'E-200':['Chiffon Greige','#cfc4b8']};
+function colorInfo(i){return COLORS[i.name.replace(/S$/,'')]||null}
+function priLabel(i){return i.pri==3?'★★★ よく使う':i.pri==2?'★★ 普通':i.pri==1?'★ 少なめ':'☆ 未設定'}
+function cyclePri(idx){let i=S.items[idx];i.pri=((i.pri||0)%3)+1;save()}
+function target(i){return i.pri==3?5:i.pri==2?3:i.pri==1?1:2}
 let S=JSON.parse(localStorage.getItem('kainails-inv')||'null')||seed;
 let cat='all',filter='all',view='card',swap=false,swapSel=null;
 let api=new URLSearchParams(location.search).get('api')||localStorage.getItem('kainails-api')||'';
@@ -52,7 +57,7 @@ async function loadRemote(){ if(!api){msg('共有未設定：この端末のみ�
  try{let r=await fetch(api);let d=await r.json(); if(d&&d.categories){S=d;localStorage.setItem('kainails-inv',JSON.stringify(S));msg('✓ 共有データ読込済み '+new Date().toLocaleTimeString())} render()}catch(e){msg('読込失敗：'+e)}}
 let saveT;function save(){localStorage.setItem('kainails-inv',JSON.stringify(S));render();
  if(!api)return; clearTimeout(saveT);saveT=setTimeout(async()=>{try{await fetch(api,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(S)});msg('✓ 保存済み '+new Date().toLocaleTimeString())}catch(e){msg('保存失敗：'+e)}},600)}
-function status(i){return i.qty===null?'未入力':i.qty===0?'在庫0':i.qty<=2?'少ない':'OK'}
+function status(i){return i.qty===null?'未入力':i.qty===0?'在庫0':i.qty<target(i)?'少ない（目安'+target(i)+'個）':'OK'}
 function render(){
  $('cats').innerHTML=[{id:'all',name:'すべて'},...S.categories].map(c=>`<button class="${cat==c.id?'on':''}" onclick="cat='${c.id}';render()">${c.name}</button>`).join('');
  $('filters').innerHTML=[['all','全部'],['未入力','未入力'],['少ない','少ない'],['在庫0','在庫0']].map(f=>`<button class="${filter==f[0]?'on':''}" onclick="filter='${f[0]}';render()">${f[1]}</button>`).join('')
@@ -61,7 +66,7 @@ function render(){
  let list=S.items.filter(i=>(cat=='all'||i.cat==cat)&&(filter=='all'||status(i)==filter)&&i.name.toLowerCase().includes(q));
  $('items').className=view=='list'?'list':'grid';
  $('items').innerHTML=list.map(i=>{let idx=S.items.indexOf(i);return `<div class="card ${status(i)=='少ない'?'low':status(i)=='在庫0'?'zero':''}" onclick="cardClick(${idx})">
-  <div><div class="name">${i.name}</div><div class="small">${(S.categories.find(c=>c.id==i.cat)||{}).name||''}</div><div class="status">${status(i)}</div></div>
+  <div>${colorInfo(i)?`<span style="display:inline-block;width:22px;height:22px;border-radius:50%;border:1px solid #ccc;background:${colorInfo(i)[1]};vertical-align:middle;margin-right:6px"></span>`:''}<span class="name">${i.name}</span> ${colorInfo(i)?`<span class="small">${colorInfo(i)[0]}</span>`:''}<br><button onclick="event.stopPropagation();cyclePri(${idx})" style="font-size:12px;padding:2px 8px">${priLabel(i)}</button><div class="small">${(S.categories.find(c=>c.id==i.cat)||{}).name||''}</div><div class="status">${status(i)}</div></div>
   <div class="row"><button onclick="event.stopPropagation();chg(${idx},-1)">−</button>
   <input class="qty" type="number" value="${i.qty??''}" placeholder="-" onchange="setQty(${idx},this.value)" onclick="event.stopPropagation()">
   <button onclick="event.stopPropagation();chg(${idx},1)">＋</button><button onclick="event.stopPropagation();delItem(${idx})" title="削除">🗑</button></div></div>`}).join('')||'<p>該当なし</p>';
@@ -75,7 +80,7 @@ function cardClick(i){if(!swap)return; if(swapSel===null){swapSel=i;msg(S.items[
 function addCategory(){let n=prompt('新しいカテゴリ名を入力してください');if(!n)return;S.categories.push({id:'c'+Date.now(),name:n});save()}
 function addItem(){let n=prompt('アイテム名を入力してください（複数はカンマ区切り）');if(!n)return;let c=cat=='all'?S.categories[0].id:cat;
  n.split(/[,、\s]+/).filter(Boolean).forEach(x=>S.items.push({id:'i'+Date.now()+Math.random(),cat:c,name:x,qty:null}));save()}
-function showOrder(){let t=S.items.filter(i=>i.qty!==null&&i.qty<=2).map(i=>`${i.name} 残り${i.qty}個`).join('\n')||'発注対象はありません';
+function showOrder(){let t=S.items.filter(i=>i.qty!==null&&i.qty<target(i)).map(i=>`${i.name} 残り${i.qty}個`).join('\n')||'発注対象はありません';
  $('dlgBody').innerHTML=`<h3>発注リスト</h3><pre>${t}</pre><button onclick="navigator.clipboard.writeText(\`${t}\`);alert('コピーしました')">コピー</button>`;$('dlg').showModal()}
 function setupApi(){let u=prompt('共有用URLを入力してください（初回のみ）',api);if(u===null)return;api=u.trim();localStorage.setItem('kainails-api',api);loadRemote()}
 render();loadRemote();setInterval(loadRemote,30000);
