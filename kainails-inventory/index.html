@@ -63,7 +63,7 @@ function render(){
  $('filters').innerHTML=[['all','全部'],['未入力','未入力'],['少ない','少ない'],['在庫0','在庫0']].map(f=>`<button class="${filter==f[0]?'on':''}" onclick="filter='${f[0]}';render()">${f[1]}</button>`).join('')
   +`<span class="small">全${S.items.length}件 / 少ない${S.items.filter(i=>status(i)=='少ない').length} / 在庫0 ${S.items.filter(i=>status(i)=='在庫0').length} / 未入力${S.items.filter(i=>status(i)=='未入力').length}</span>`;
  let q=$('q').value.toLowerCase();
- let list=S.items.filter(i=>(cat=='all'||i.cat==cat)&&(filter=='all'||status(i)==filter)&&i.name.toLowerCase().includes(q));
+ let list=S.items.slice().sort((a,b)=>a.name.localeCompare(b.name,'ja',{numeric:true})).filter(i=>(cat=='all'||i.cat==cat)&&(filter=='all'||status(i)==filter)&&i.name.toLowerCase().includes(q));
  $('items').className=view=='list'?'list':'grid';
  $('items').innerHTML=list.map(i=>{let idx=S.items.indexOf(i);return `<div class="card ${status(i)=='少ない'?'low':status(i)=='在庫0'?'zero':''}" onclick="cardClick(${idx})">
   <div>${colorInfo(i)?`<span style="display:inline-block;width:22px;height:22px;border-radius:50%;border:1px solid #ccc;background:${colorInfo(i)[1]};vertical-align:middle;margin-right:6px"></span>`:''}<span class="name">${i.name}</span> ${colorInfo(i)?`<span class="small">${colorInfo(i)[0]}</span>`:''}<br><button onclick="event.stopPropagation();cyclePri(${idx})" style="font-size:12px;padding:2px 8px">${priLabel(i)}</button><div class="small">${(S.categories.find(c=>c.id==i.cat)||{}).name||''}</div><div class="status">${status(i)}</div></div>
